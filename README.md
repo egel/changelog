@@ -6,7 +6,7 @@ A Rust CLI that arranges commits between git tags into a
 
 ## How it works
 
-You keep writing commit messages the way you already do — the tool does the
+You keep writing commit messages the way you already do. The tool does the
 sorting. Anything following [Conventional Commits](https://www.conventionalcommits.org)
 lands in the right section automatically:
 
@@ -47,13 +47,13 @@ changelog init --with-history
 ```
 
 **Day to day**, nothing changes: commit with Conventional Commits (`feat:`,
-`fix:`, …) and let the tool sort them later. `chore`, `docs`, `ci` and friends
+`fix:`) and let the tool sort them later. `chore`, `docs`, `ci` and friends
 are skipped automatically.
 
 **When you release:**
 
 ```sh
-changelog --in-place --release 1.0.0   # [Unreleased] → [1.0.0] - today, fresh [Unreleased]
+changelog --in-place --release 1.0.0   # [Unreleased] -> [1.0.0] - today, fresh [Unreleased]
 git tag v1.0.0 && git push --tags
 ```
 
@@ -61,10 +61,10 @@ That's the whole loop. Need to fix something up after the fact? Regenerate a
 specific range with `--from`/`--to`, rebuild everything with `--all`, or run
 `changelog suggest` to get a semver bump recommendation from the commits.
 
-## Usage
+## Command reference
 
 ```sh
-changelog                             # latest tag → HEAD, print [Unreleased] to stdout
+changelog                             # latest tag -> HEAD, print [Unreleased] to stdout
 changelog init                        # scaffold a fresh CHANGELOG.md (refuses to overwrite)
 changelog init --force                # overwrite an existing file
 changelog init --with-history         # init + pre-populate [Unreleased] from commits
@@ -72,8 +72,8 @@ changelog --from v1.2.0 --to v1.3.0   # explicit range
 changelog --all                       # full history, one section per tag
 changelog --in-place                  # splice the section into the existing CHANGELOG.md
 changelog --in-place --dry-run        # preview the changes without writing
-changelog --in-place --release 1.0.0  # rename [Unreleased] → [1.0.0] - today, fresh [Unreleased]
-changelog suggest                     # suggest the next semver version (feat→minor, fix→patch, breaking→major)
+changelog --in-place --release 1.0.0  # [Unreleased] -> [1.0.0] - today, fresh [Unreleased]
+changelog suggest                     # suggest the next semver version (feat -> minor, fix -> patch, breaking -> major)
 ```
 
 ## Configuration (`.changelogrc.toml`)
@@ -85,7 +85,7 @@ config file has two knobs:
 # Exclude commits whose subject contains any of these substrings.
 exclude = ["internal refactor"]
 
-# Custom Conventional Commit type → section mapping.
+# Custom Conventional Commit type -> section mapping.
 # Sections: Added, Changed, Deprecated, Removed, Fixed, Security,
 #           Uncategorized, Skip
 [types]
@@ -104,11 +104,11 @@ cargo test              # unit + integration tests (insta snapshots)
 
 Integration tests are snapshot tests powered by
 [insta](https://insta.rs). Each test compares its output against a committed
-`.snap` file in `tests/snapshots/`, so those files are part of the repo —
-commit them whenever you intentionally change a test's expected output.
+`.snap` file in `tests/snapshots/`, so those files are part of the repo.
+Commit them whenever you intentionally change a test's expected output.
 
 When a test fails, insta writes the new output next to the snapshot as
 `<name>.snap.new` instead of failing silently. Review the diff, then either
 accept it (replace the old snapshot, e.g. with `cargo insta accept` or by
 moving the file over the `.snap`) or reject it (delete the file). Never
-commit `.snap.new` files — they're pending reviews, not assertions.
+commit `.snap.new` files. They're pending reviews, not assertions.

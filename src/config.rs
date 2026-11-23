@@ -5,7 +5,7 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 use std::path::Path;
 
-/// Built-in type → section mapping (Conventional Commits subset).
+/// Built-in type -> section mapping (Conventional Commits subset).
 pub const DEFAULT_TYPE_MAP: &[(&str, &str)] = &[
     ("feat", "Added"),
     ("fix", "Fixed"),
@@ -23,7 +23,7 @@ pub const DEFAULT_SKIP_TYPES: &[&str] = &["chore", "docs", "style", "ci", "test"
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
-    /// Custom Conventional Commit type → section mapping.
+    /// Custom Conventional Commit type -> section mapping.
     /// Section is one of Added/Changed/Deprecated/Removed/Fixed/Security/
     /// Uncategorized/Skip (case-insensitive).
     #[serde(default)]

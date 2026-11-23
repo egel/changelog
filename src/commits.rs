@@ -53,7 +53,7 @@ pub struct ParsedCommit {
     pub breaking: bool,
     /// Extra description from a BREAKING CHANGE footer, if any.
     pub breaking_description: Option<String>,
-    /// Conventional Commit scope (`feat(api)` → `Some("api")`), used to
+    /// Conventional Commit scope (`feat(api)` -> `Some("api")`), used to
     /// group related commits under one bullet.
     pub scope: Option<String>,
 }
@@ -114,7 +114,7 @@ struct Parsed {
 }
 
 fn parse_conventional(subject: &str) -> Option<Parsed> {
-    // Format: type[(scope)][!]: subject — the bang comes before the colon.
+    // Format: type[(scope)][!]: subject. The bang comes before the colon.
     let colon = subject.find(": ")?;
     let header = &subject[..colon];
     let (header, breaking) = match header.strip_suffix('!') {

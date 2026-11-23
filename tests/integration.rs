@@ -1,4 +1,4 @@
-//! End-to-end tests: fixture git repos → CLI behavior, snapshotted with insta.
+//! End-to-end tests: fixture git repos -> CLI behavior, snapshotted with insta.
 
 use git2::{Repository, Signature, Time};
 use std::path::{Path, PathBuf};
