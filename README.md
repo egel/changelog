@@ -4,8 +4,11 @@ A Rust CLI that arranges commits between git tags into a
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) formatted
 `CHANGELOG.md`.
 
-[Conventional Commits](https://www.conventionalcommits.org) are parsed
-automatically:
+## How it works
+
+You keep writing commit messages the way you already do — the tool does the
+sorting. Anything following [Conventional Commits](https://www.conventionalcommits.org)
+lands in the right section automatically:
 
 | Commit type | Section |
 |---|---|
@@ -19,8 +22,8 @@ automatically:
 | `chore`, `docs`, `style`, `ci`, `test`, `build` | skipped |
 | anything else | Uncategorized |
 
-Commits that share a Conventional Commit scope are grouped under one bullet,
-so a handful of `fix(git)` commits reads as one topic:
+Commits that share a scope are grouped under one bullet, so a handful of
+`fix(git)` commits reads as one topic instead of five noisy lines:
 
 ```markdown
 ### Fixed
@@ -75,6 +78,9 @@ changelog suggest                     # suggest the next semver version (feat→
 
 ## Configuration (`.changelogrc.toml`)
 
+Most repos won't need this, but if your commit style doesn't quite fit, the
+config file has two knobs:
+
 ```toml
 # Exclude commits whose subject contains any of these substrings.
 exclude = ["internal refactor"]
@@ -106,4 +112,3 @@ When a test fails, insta writes the new output next to the snapshot as
 accept it (replace the old snapshot, e.g. with `cargo insta accept` or by
 moving the file over the `.snap`) or reject it (delete the file). Never
 commit `.snap.new` files — they're pending reviews, not assertions.
-
