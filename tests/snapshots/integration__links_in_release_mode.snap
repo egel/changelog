@@ -2,4 +2,4 @@
 source: tests/integration.rs
 expression: content
 ---
-"# Changelog\n\nAll notable changes to this project will be documented in this file.\n\nThe format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),\nand this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).\n\n## [0.2.0] - <date>\n\n### Fixed\n- bugfix\n\n## [Unreleased]\n\n### Added\n### Changed\n### Deprecated\n### Removed\n### Fixed\n### Security\n\n[unreleased]: https://github.com/egel/dotfiles/compare/v0.2.0...HEAD\n[0.2.0]: https://github.com/egel/dotfiles/compare/v0.1.0...v0.2.0"
+"# Changelog\n\nAll notable changes to this project will be documented in this file.\n\nThe format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),\nand this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).\n\n## [Unreleased]\n\n### Added\n\n### Changed\n\n### Deprecated\n\n### Removed\n\n### Fixed\n\n### Security\n\n## [0.2.0] - <date>\n\n### Fixed\n- bugfix\n\n[unreleased]: https://github.com/egel/dotfiles/compare/v0.2.0...HEAD\n[0.2.0]: https://github.com/egel/dotfiles/compare/v0.1.0...v0.2.0"

@@ -451,9 +451,8 @@ fn empty_unreleased() -> String {
         "Fixed",
         "Security",
     ] {
-        out.push_str(&format!("### {}\n", heading));
+        out.push_str(&format!("### {}\n\n", heading));
     }
-    out.push('\n');
     out
 }
 
@@ -583,11 +582,12 @@ fn replace_unreleased_with_version(
     let release_body =
         unreleased_body.replace("## [Unreleased]", &format!("## {}", release_heading));
 
+    // Newest first: the fresh [Unreleased] sits above the renamed release.
     let mut updated =
         String::with_capacity(existing.len() + release_body.len() + new_unreleased.len());
     updated.push_str(&existing[..start]);
-    updated.push_str(&release_body);
     updated.push_str(new_unreleased);
+    updated.push_str(&release_body);
     updated.push_str(&existing[end..]);
     Ok(updated)
 }
@@ -784,6 +784,18 @@ mod tests {
         assert!(updated.contains("## 1.2.3 - 2026-11-17"));
         assert!(updated.contains("### Added\n- thing"));
         assert!(updated.contains("### Fixed\n- fix"));
+        // Newest first: the fresh Unreleased section sits above the release.
+        let unreleased_pos = updated.find("## Unreleased").unwrap();
+        let release_pos = updated.find("## 1.2.3").unwrap();
+        assert!(unreleased_pos < release_pos);
+    }
+
+    #[test]
+    fn empty_unreleased_has_blank_lines_between_headings() {
+        let template = empty_unreleased();
+        assert!(template.contains("### Added\n\n### Changed"));
+        assert!(template.starts_with("## [Unreleased]\n\n"));
+        assert!(template.ends_with("### Security\n\n"));
     }
 
     #[test]
