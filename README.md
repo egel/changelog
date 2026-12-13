@@ -1,8 +1,20 @@
 # changelog
 
+![changelog banner](.github/assets/banner.svg)
+
 A Rust CLI that arranges commits between git tags into a
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) formatted
 `CHANGELOG.md`.
+
+You write commits, it writes the changelog:
+
+- Sections land automatically: `feat` goes to Added, `fix` goes to Fixed, and
+  so on, following Conventional Commits
+- Scoped commits like `fix(git)` group under one bullet instead of five noisy
+  lines
+- `[Unreleased]` becomes `[1.0.0] - today` with a single `--release` flag
+- Version headings link back to compare views on GitHub or GitLab
+- `changelog suggest` reads the commits and recommends the next semver bump
 
 ## How it works
 

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-label="changelog: commit history, sorted into Keep a Changelog format">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1117"/>
+      <stop offset="1" stop-color="#161b22"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3fb950"/>
+      <stop offset="1" stop-color="#7ee787"/>
+    </linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d1117" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0d1117" stop-opacity=".85"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="400" fill="url(#bg)"/>
+
+  <!-- faint commit lines on the right, like a git graph -->
+  <g stroke-linecap="round" fill="none">
+    <path d="M 1020 40 C 950 100 990 160 930 220 S 880 320 920 380" stroke="#21262d" stroke-width="10"/>
+    <path d="M 1120 60 C 1060 120 1100 180 1040 240 S 990 330 1030 386" stroke="#1c2128" stroke-width="10"/>
+    <path d="M 940 30 C 900 90 960 150 900 210 S 860 310 880 380" stroke="#263039" stroke-width="10"/>
+  </g>
+  <g>
+    <circle cx="1020" cy="40" r="11" fill="url(#accent)"/>
+    <circle cx="930" cy="220" r="11" fill="#2ea043"/>
+    <circle cx="920" cy="380" r="11" fill="#238636"/>
+    <circle cx="1120" cy="60" r="9" fill="#7ee787"/>
+    <circle cx="1040" cy="240" r="9" fill="#2ea043"/>
+    <circle cx="940" cy="30" r="9" fill="#238636"/>
+    <circle cx="900" cy="210" r="9" fill="#7ee787"/>
+  </g>
+
+  <!-- subtle top and bottom vignette -->
+  <rect width="1200" height="60" fill="url(#fade)" opacity=".5" transform="rotate(180 600 30)"/>
+  <rect y="340" width="1200" height="60" fill="url(#fade)"/>
+
+  <!-- title -->
+  <text x="80" y="200" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="110" font-weight="700" fill="#e6edf3" letter-spacing="2">changelog</text>
+
+  <!-- cursor block after the title, terminal style -->
+  <rect x="672" y="122" width="58" height="86" fill="url(#accent)" opacity=".85"/>
+
+  <!-- subtitle -->
+  <text x="84" y="262" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="28" fill="#8b949e">commit history, sorted into Keep a Changelog format</text>
+
+  <!-- fake terminal line -->
+  <text x="84" y="322" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="24">
+    <tspan fill="#3fb950">$</tspan>
+    <tspan fill="#e6edf3" dx="12">changelog --in-place --release 1.0.0</tspan>
+  </text>
+</svg>
