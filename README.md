@@ -10,17 +10,17 @@ You keep writing commit messages the way you already do. The tool does the
 sorting. Anything following [Conventional Commits](https://www.conventionalcommits.org)
 lands in the right section automatically:
 
-| Commit type | Section |
-|---|---|
-| `feat` | Added |
-| `fix` | Fixed |
-| `perf`, `refactor` | Changed |
-| `revert`, `remove` | Removed |
-| `deprecated` | Deprecated |
-| `security` | Security |
-| `feat!` / `BREAKING CHANGE:` | Added/Changed with a `**BREAKING:**` marker |
-| `chore`, `docs`, `style`, `ci`, `test`, `build` | skipped |
-| anything else | Uncategorized |
+| Commit type                                     | Section                                     |
+| ----------------------------------------------- | ------------------------------------------- |
+| `feat`                                          | Added                                       |
+| `fix`                                           | Fixed                                       |
+| `perf`, `refactor`                              | Changed                                     |
+| `revert`, `remove`                              | Removed                                     |
+| `deprecated`                                    | Deprecated                                  |
+| `security`                                      | Security                                    |
+| `feat!` / `BREAKING CHANGE:`                    | Added/Changed with a `**BREAKING:**` marker |
+| `chore`, `docs`, `style`, `ci`, `test`, `build` | skipped                                     |
+| anything else                                   | Uncategorized                               |
 
 Commits that share a scope are grouped under one bullet, so a handful of
 `fix(git)` commits reads as one topic instead of five noisy lines:
@@ -29,8 +29,8 @@ Commits that share a scope are grouped under one bullet, so a handful of
 ### Fixed
 
 - **git**:
-    - add ignore orig files while merging
-    - remove broken scopes alias
+  - add ignore orig files while merging
+  - remove broken scopes alias
 - **cicd**: add lint check
 - handle empty body
 ```
@@ -92,6 +92,25 @@ exclude = ["internal refactor"]
 "exp" = "Added"
 "ops" = "Skip"
 ```
+
+## Installing the skill
+
+The repo ships an agent skill at `skills/changelog/SKILL.md`. It teaches
+agents like Claude Code or OpenCode how to run the tool for you: init a
+changelog, cut releases, suggest a semver bump, and so on.
+
+To use it, copy it into your agent's skills directory:
+
+```sh
+mkdir -p ~/.config/opencode/skills
+cp -r skills/changelog ~/.config/opencode/skills/
+```
+
+For Claude Code the skills directory is `~/.claude/skills/` instead. Restart
+the agent afterwards so it picks up the new skill.
+
+If you work on this repo and want the skill to stay in sync with your
+checkout, see [CONTRIBUTING.md](CONTRIBUTING.md) for a symlink setup.
 
 ## Building
 
