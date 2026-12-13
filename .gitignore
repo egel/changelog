@@ -30,3 +30,6 @@ rustc-ice-*.txt
 
 # Pending insta snapshots (review then accept or delete, never commit)
 tests/snapshots/*.snap.new
+
+# Local working notes
+tmp/
