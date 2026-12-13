@@ -4,6 +4,7 @@ use crate::cli::Cli;
 use crate::commits::{classify, Entry, ParsedCommit};
 use crate::config::Config;
 use crate::git::{commits_between, CommitInfo};
+use crate::links::RepoInfo;
 use anyhow::{Context, Result};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -28,7 +29,10 @@ pub fn collect_grouped(
     let mut grouped: BTreeMap<Entry, Vec<ParsedCommit>> = BTreeMap::new();
     for commit in commits {
         if let Some(parsed) = classify(commit, config) {
-            grouped.entry(parsed.entry.clone()).or_default().push(parsed);
+            grouped
+                .entry(parsed.entry.clone())
+                .or_default()
+                .push(parsed);
         }
     }
     grouped
@@ -63,6 +67,89 @@ pub fn render_unreleased(grouped: &BTreeMap<Entry, Vec<ParsedCommit>>, title: &s
     }
 
     out
+}
+
+/// Keep a Changelog link reference block, e.g.
+/// `[3.2.0]: https://github.com/org/repo/compare/v3.1.0...v3.2.0`.
+fn render_link_refs(links: &[(String, String)]) -> String {
+    if links.is_empty() {
+        return String::new();
+    }
+    let mut out = String::new();
+    for (id, url) in links {
+        out.push_str(&format!("[{}]: {}\n", id, url));
+    }
+    out
+}
+
+/// Merge link references into a changelog document: existing trailing
+/// `[id]: url` lines are kept, entries from `new_links` override them, and
+/// the merged block is re-appended at the end.
+fn merge_link_refs(existing: &str, new_links: &[(String, String)]) -> String {
+    let (base, mut merged) = split_link_refs(existing);
+    for (id, url) in new_links {
+        if let Some(slot) = merged.iter_mut().find(|(existing_id, _)| existing_id == id) {
+            slot.1 = url.clone();
+        } else {
+            merged.push((id.clone(), url.clone()));
+        }
+    }
+    if merged.is_empty() {
+        return base;
+    }
+    let trimmed = base.trim_end_matches('\n');
+    if trimmed.is_empty() {
+        return render_link_refs(&merged);
+    }
+    format!("{}\n\n{}", trimmed, render_link_refs(&merged))
+}
+
+/// Split a document into (body, link refs) where link refs are the trailing
+/// run of `[id]: url` lines, ignoring blank lines in between.
+fn split_link_refs(content: &str) -> (String, Vec<(String, String)>) {
+    let lines: Vec<&str> = content.lines().collect();
+    let mut refs = Vec::new();
+    let mut end = lines.len();
+    let mut i = lines.len();
+    while i > 0 {
+        let line = lines[i - 1];
+        if line.trim().is_empty() {
+            i -= 1;
+            continue;
+        }
+        match parse_link_ref(line) {
+            Some((id, url)) => {
+                refs.push((id, url));
+                end = i - 1;
+                i -= 1;
+            }
+            None => break,
+        }
+    }
+    refs.reverse();
+    let body = lines[..end].join("\n");
+    let body = if content.ends_with('\n') && !body.is_empty() {
+        format!("{}\n", body)
+    } else {
+        body
+    };
+    (body, refs)
+}
+
+/// Parse one `[id]: url` reference line.
+fn parse_link_ref(line: &str) -> Option<(String, String)> {
+    let line = line.trim_start();
+    let rest = line.strip_prefix('[')?;
+    let close = rest.find("]: ")?;
+    let id = &rest[..close];
+    if id.is_empty() || id.contains('[') {
+        return None;
+    }
+    let url = rest[close + 3..].trim();
+    if url.is_empty() {
+        return None;
+    }
+    Some((id.to_string(), url.to_string()))
 }
 
 /// Render one section: breaking changes stay top-level, everything else is
@@ -147,7 +234,11 @@ pub fn run_suggest(repo_path: &Path) -> Result<()> {
         } else {
             current.minor + if bump == Bump::Minor { 1 } else { 0 }
         },
-        patch: if bump == Bump::Patch { current.patch + 1 } else { 0 },
+        patch: if bump == Bump::Patch {
+            current.patch + 1
+        } else {
+            0
+        },
         pre: semver::Prerelease::EMPTY,
         build: semver::BuildMetadata::EMPTY,
     };
@@ -164,6 +255,7 @@ enum Bump {
 /// `--all`: render the full history, one section per tag.
 pub fn run_all(repo_path: &Path) -> Result<()> {
     let config = Config::load(repo_path)?;
+    let repo_info = RepoInfo::resolve(repo_path, &config);
     let repo = git2::Repository::open(repo_path)?;
     let tag_names = repo.tag_names(None)?;
     if tag_names.is_empty() {
@@ -193,9 +285,6 @@ pub fn run_all(repo_path: &Path) -> Result<()> {
     }
     tags.sort();
 
-    let mut out = String::new();
-    out.push_str(scaffold_header());
-
     // Newest first, oldest section last.
     let mut sections: Vec<(String, String)> = Vec::new(); // (title, markdown)
 
@@ -214,7 +303,11 @@ pub fn run_all(repo_path: &Path) -> Result<()> {
 
     // One section per tag: commits between the previous tag and this one.
     for (i, (_, name, time)) in tags.iter().enumerate().rev() {
-        let from_oid = if i == 0 { None } else { Some(tags[i - 1].1.clone()) };
+        let from_oid = if i == 0 {
+            None
+        } else {
+            Some(tags[i - 1].1.clone())
+        };
         let start = match from_oid {
             Some(ref name) => Some(
                 repo.find_reference(&format!("refs/tags/{}", name))?
@@ -223,19 +316,49 @@ pub fn run_all(repo_path: &Path) -> Result<()> {
             ),
             None => None, // whole history for the first tag
         };
-        let end = repo.find_reference(&format!("refs/tags/{}", name))?.peel_to_commit()?.id();
+        let end = repo
+            .find_reference(&format!("refs/tags/{}", name))?
+            .peel_to_commit()?
+            .id();
         let commits = crate::git::commits_between_objects(&repo, start, Some(end))?;
         let grouped = collect_grouped(&commits, &config);
         let (y, m, d) = civil_from_days(time.div_euclid(86_400));
         sections.push((
             name.clone(),
-            render_unreleased(&grouped, &format!("[{}] - {:04}-{:02}-{:02}", name, y, m, d)),
+            render_unreleased(
+                &grouped,
+                &format!("[{}] - {:04}-{:02}-{:02}", name, y, m, d),
+            ),
         ));
+    }
+
+    let mut out = String::new();
+    out.push_str(scaffold_header());
+
+    // Keep a Changelog link reference block: [unreleased] then tags, newest first.
+    let mut link_refs: Vec<(String, String)> = Vec::new();
+    if let Some(info) = &repo_info {
+        let newest_tag = tags.last().map(|(_, n, _)| n).unwrap();
+        if sections.iter().any(|(title, _)| title == "[Unreleased]") {
+            link_refs.push((
+                "unreleased".to_string(),
+                info.unreleased_url(Some(newest_tag)),
+            ));
+        }
+        for (i, (_, name, _)) in tags.iter().enumerate().rev() {
+            let prev = if i == 0 {
+                None
+            } else {
+                Some(tags[i - 1].1.as_str())
+            };
+            link_refs.push((name.clone(), info.compare_url(prev, name)));
+        }
     }
 
     for (_, markdown) in &sections {
         out.push_str(markdown);
     }
+    out.push_str(&render_link_refs(&link_refs));
     print!("{}", out);
     Ok(())
 }
@@ -243,9 +366,24 @@ pub fn run_all(repo_path: &Path) -> Result<()> {
 /// Default command: generate the [Unreleased] section from git commits.
 pub fn run_generate(cli: &Cli, repo_path: &Path) -> Result<()> {
     let config = Config::load(repo_path)?;
+    let repo_info = RepoInfo::resolve(repo_path, &config);
     let commits = commits_between(repo_path, cli.from.as_deref(), cli.to.as_deref())?;
     let grouped = collect_grouped(&commits, &config);
-    let markdown = render_unreleased(&grouped, "[Unreleased]");
+    let mut markdown = render_unreleased(&grouped, "[Unreleased]");
+
+    // [Unreleased] compare link, when the repository is linkable.
+    if let Some(info) = &repo_info {
+        let repo = git2::Repository::open(repo_path)?;
+        let tag = crate::git::latest_tag(&repo)?.map(|(name, _)| name);
+        if let Some(tag) = tag {
+            markdown.push('\n');
+            markdown.push_str(&render_link_refs(&[(
+                "unreleased".to_string(),
+                info.unreleased_url(Some(&tag)),
+            )]));
+        }
+    }
+
     print!("{}", markdown);
     Ok(())
 }
@@ -260,14 +398,26 @@ pub fn run_init(repo_path: &Path, force: bool, with_history: bool, cli: &Cli) ->
         );
     }
 
+    let config = Config::load(repo_path)?;
+    let repo_info = RepoInfo::resolve(repo_path, &config);
     let mut content = scaffold_header().to_string();
 
     if with_history {
         // Header only; the history fills [Unreleased] below.
-        let config = Config::load(repo_path)?;
         let commits = commits_between(repo_path, cli.from.as_deref(), cli.to.as_deref())?;
         let grouped = collect_grouped(&commits, &config);
         content.push_str(&render_unreleased(&grouped, "[Unreleased]"));
+        if let Some(info) = &repo_info {
+            let repo = git2::Repository::open(repo_path)?;
+            let tag = crate::git::latest_tag(&repo)?.map(|(name, _)| name);
+            if let Some(tag) = tag {
+                content.push('\n');
+                content.push_str(&render_link_refs(&[(
+                    "unreleased".to_string(),
+                    info.unreleased_url(Some(&tag)),
+                )]));
+            }
+        }
     } else {
         content.push_str(&empty_unreleased());
     }
@@ -314,25 +464,66 @@ pub fn run_in_place(cli: &Cli, repo_path: &Path) -> Result<()> {
         .with_context(|| format!("failed to read {}", path.display()))?;
 
     let config = Config::load(repo_path)?;
+    let repo_info = RepoInfo::resolve(repo_path, &config);
     let commits = commits_between(repo_path, cli.from.as_deref(), cli.to.as_deref())?;
     let grouped = collect_grouped(&commits, &config);
 
-    // With --version, the new content goes into a release section; otherwise Unreleased.
-    let (title, updated) = match &cli.release {
+    // With --release, the new content goes into a release section; otherwise Unreleased.
+    let updated = match &cli.release {
         Some(version) => {
             let today = chrono_date();
             let new_section = empty_unreleased();
-            let release = replace_unreleased_with_version(
-                &existing,
-                &format!("{} - {}", version, today),
-                &new_section,
-            )?;
-            (String::new(), release)
+            // Linked repositories use the bracketed Keep a Changelog heading.
+            let heading = if repo_info.is_some() {
+                format!("[{}] - {}", version, today)
+            } else {
+                format!("{} - {}", version, today)
+            };
+
+            // Work on the body without the trailing reference block, so the
+            // renamed section does not swallow it and duplicate links.
+            let (base, existing_refs) = split_link_refs(&existing);
+            let release = replace_unreleased_with_version(&base, &heading, &new_section)?;
+
+            // Link the new release heading and point [unreleased] at the new tag.
+            let mut link_updates = existing_refs;
+            if let Some(info) = &repo_info {
+                let prev = previous_tag(repo_path, version)?;
+                // Match the existing tag prefix convention (e.g. "v" prefixes).
+                let tag_name = if prev.as_deref().is_some_and(|t| t.starts_with('v'))
+                    && !version.starts_with('v')
+                {
+                    format!("v{}", version)
+                } else {
+                    version.clone()
+                };
+                link_updates.push((
+                    "unreleased".to_string(),
+                    info.unreleased_url(Some(tag_name.as_str())),
+                ));
+                link_updates.push((
+                    version.clone(),
+                    info.compare_url(prev.as_deref(), tag_name.as_str()),
+                ));
+            }
+            merge_link_refs(&release, &link_updates)
         }
         None => {
             let markdown = render_unreleased(&grouped, "[Unreleased]");
             match replace_unreleased(&existing, &markdown) {
-                Ok(updated) => (String::new(), updated),
+                Ok(spliced) => {
+                    // Refresh the [unreleased] compare link.
+                    let mut link_updates: Vec<(String, String)> = Vec::new();
+                    if let Some(info) = &repo_info {
+                        let repo = git2::Repository::open(repo_path)?;
+                        let tag = crate::git::latest_tag(&repo)?.map(|(name, _)| name);
+                        if let Some(tag) = tag {
+                            link_updates
+                                .push(("unreleased".to_string(), info.unreleased_url(Some(&tag))));
+                        }
+                    }
+                    merge_link_refs(&spliced, &link_updates)
+                }
                 Err(_) => {
                     anyhow::bail!(
                         "no '## [Unreleased]' section found in {}; run 'changelog init' first",
@@ -342,7 +533,6 @@ pub fn run_in_place(cli: &Cli, repo_path: &Path) -> Result<()> {
             }
         }
     };
-    let _ = title;
 
     if cli.dry_run {
         print_diff(&existing, &updated);
@@ -381,13 +571,20 @@ fn replace_unreleased(existing: &str, new_section: &str) -> Result<String> {
 }
 
 /// Rename `[Unreleased]` to a release heading, insert a fresh Unreleased above it.
-fn replace_unreleased_with_version(existing: &str, release_heading: &str, new_unreleased: &str) -> Result<String> {
-    let (start, end) = find_unreleased_range(existing)
-        .ok_or_else(|| anyhow::anyhow!("no '## [Unreleased]' section found; run 'changelog init' first"))?;
+fn replace_unreleased_with_version(
+    existing: &str,
+    release_heading: &str,
+    new_unreleased: &str,
+) -> Result<String> {
+    let (start, end) = find_unreleased_range(existing).ok_or_else(|| {
+        anyhow::anyhow!("no '## [Unreleased]' section found; run 'changelog init' first")
+    })?;
     let unreleased_body = existing[start..end].to_string();
-    let release_body = unreleased_body.replace("## [Unreleased]", &format!("## {}", release_heading));
+    let release_body =
+        unreleased_body.replace("## [Unreleased]", &format!("## {}", release_heading));
 
-    let mut updated = String::with_capacity(existing.len() + release_body.len() + new_unreleased.len());
+    let mut updated =
+        String::with_capacity(existing.len() + release_body.len() + new_unreleased.len());
     updated.push_str(&existing[..start]);
     updated.push_str(&release_body);
     updated.push_str(new_unreleased);
@@ -475,6 +672,28 @@ fn print_diff(existing: &str, updated: &str) {
     }
 }
 
+/// The highest semver tag strictly below `version`, for compare links.
+/// Returns `None` when `version` is the first release.
+fn previous_tag(repo_path: &Path, version: &str) -> Result<Option<String>> {
+    let repo = git2::Repository::open(repo_path)?;
+    let current = semver::Version::parse(version.trim_start_matches('v'))
+        .map_err(|_| anyhow::anyhow!("release version '{}' is not a semantic version", version))?;
+
+    let mut best: Option<(semver::Version, String)> = None;
+    for name in repo.tag_names(None)?.iter() {
+        let name = name.unwrap();
+        if let Ok(v) = semver::Version::parse(name.trim_start_matches('v')) {
+            if v >= current {
+                continue;
+            }
+            if best.as_ref().is_none_or(|(best_v, _)| v > *best_v) {
+                best = Some((v, name.to_string()));
+            }
+        }
+    }
+    Ok(best.map(|(_, name)| name))
+}
+
 /// Today's date as YYYY-MM-DD.
 pub fn chrono_date() -> String {
     // Avoid pulling chrono for one date: use std::time and manual formatting via
@@ -508,7 +727,8 @@ mod tests {
 
     #[test]
     fn splice_replaces_unreleased_body() {
-        let existing = "header\n\n## [Unreleased]\n\n### Added\n- old thing\n\n## [1.0.0]\n### Added\n- v1\n";
+        let existing =
+            "header\n\n## [Unreleased]\n\n### Added\n- old thing\n\n## [1.0.0]\n### Added\n- v1\n";
         let new_section = "## Unreleased\n\n### Fixed\n- new fix\n\n";
         let updated = replace_unreleased(existing, new_section).unwrap();
         assert!(updated.contains("### Fixed\n- new fix"));
@@ -558,9 +778,72 @@ mod tests {
     fn version_release_renames_and_inserts() {
         let existing = "header\n\n## [Unreleased]\n\n### Added\n- thing\n\n";
         let new_unreleased = "## Unreleased\n\n### Fixed\n- fix\n\n";
-        let updated = replace_unreleased_with_version(existing, "1.2.3 - 2026-11-17", new_unreleased).unwrap();
+        let updated =
+            replace_unreleased_with_version(existing, "1.2.3 - 2026-11-17", new_unreleased)
+                .unwrap();
         assert!(updated.contains("## 1.2.3 - 2026-11-17"));
         assert!(updated.contains("### Added\n- thing"));
         assert!(updated.contains("### Fixed\n- fix"));
+    }
+
+    #[test]
+    fn link_refs_rendered_as_block() {
+        let links = vec![
+            (
+                "unreleased".to_string(),
+                "https://x/repo/compare/v1.0.0...HEAD".to_string(),
+            ),
+            (
+                "1.0.0".to_string(),
+                "https://x/repo/commits/v1.0.0".to_string(),
+            ),
+        ];
+        assert_eq!(
+            render_link_refs(&links),
+            "[unreleased]: https://x/repo/compare/v1.0.0...HEAD\n[1.0.0]: https://x/repo/commits/v1.0.0\n"
+        );
+        assert_eq!(render_link_refs(&[]), "");
+    }
+
+    #[test]
+    fn merge_appends_when_no_existing_refs() {
+        let existing = "## [1.0.0]\n\n### Fixed\n- fix\n\n";
+        let updated = merge_link_refs(
+            existing,
+            &[(
+                "unreleased".to_string(),
+                "https://x/compare/v1.0.0...HEAD".to_string(),
+            )],
+        );
+        assert!(updated.ends_with("\n\n[unreleased]: https://x/compare/v1.0.0...HEAD\n"));
+        assert!(updated.starts_with("## [1.0.0]"));
+    }
+
+    #[test]
+    fn merge_overrides_and_keeps_existing_refs() {
+        let existing = "## [1.0.0]\n\n### Fixed\n- fix\n\n\
+[1.0.0]: https://x/old\n[unreleased]: https://x/stale\n";
+        let updated = merge_link_refs(
+            existing,
+            &[("unreleased".to_string(), "https://x/new".to_string())],
+        );
+        assert!(updated.contains("[unreleased]: https://x/new"));
+        assert!(!updated.contains("stale"));
+        assert!(updated.contains("[1.0.0]: https://x/old"));
+    }
+
+    #[test]
+    fn split_finds_trailing_ref_block() {
+        let (body, refs) =
+            split_link_refs("## [1.0.0]\n\n### Fixed\n- fix\n\n[1.0.0]: https://x/c\n\n\n");
+        assert_eq!(body, "## [1.0.0]\n\n### Fixed\n- fix\n\n");
+        assert_eq!(refs, vec![("1.0.0".to_string(), "https://x/c".to_string())]);
+    }
+
+    #[test]
+    fn plain_headings_are_not_link_refs() {
+        assert!(parse_link_ref("## [1.0.0] - 2026-01-01").is_none());
+        assert!(parse_link_ref("- **scope**: text").is_none());
+        assert!(parse_link_ref("[1.0.0]: https://x").is_some());
     }
 }

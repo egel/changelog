@@ -40,6 +40,13 @@ impl Fixture {
         }
         Fixture { dir }
     }
+
+    /// Add a fake origin remote so repository link generation kicks in.
+    fn with_origin(self, url: &str) -> Fixture {
+        let repo = Repository::open(&self.dir).unwrap();
+        repo.remote("origin", url).unwrap();
+        self
+    }
 }
 
 impl Drop for Fixture {
@@ -96,10 +103,7 @@ fn init_with_history_snapshot() {
 
 #[test]
 fn init_refuses_overwrite() {
-    let fx = Fixture::new(
-        "init-exists",
-        &[("feat: initial", Some("v0.1.0"))],
-    );
+    let fx = Fixture::new("init-exists", &[("feat: initial", Some("v0.1.0"))]);
     run(&["init"], &fx.dir);
     let (stdout, stderr, ok) = run(&["init"], &fx.dir);
     assert!(!ok);
@@ -111,10 +115,7 @@ fn init_refuses_overwrite() {
 fn in_place_splices_and_keeps_rest() {
     let fx = Fixture::new(
         "in-place",
-        &[
-            ("feat: initial", Some("v0.1.0")),
-            ("fix: bugfix", None),
-        ],
+        &[("feat: initial", Some("v0.1.0")), ("fix: bugfix", None)],
     );
     run(&["init"], &fx.dir);
     let (stdout, stderr, ok) = run(&["--in-place"], &fx.dir);
@@ -151,17 +152,85 @@ fn release_mode_snapshot() {
     let (_, stderr, ok) = run(&["--in-place", "--release", "0.2.0"], &fx.dir);
     assert!(ok, "release failed: {}", stderr);
     let content = std::fs::read_to_string(fx.dir.join("CHANGELOG.md")).unwrap();
+    // The release heading embeds today's date; normalize it so the snapshot
+    // does not break when the date rolls over.
+    let content: String = content
+        .lines()
+        .map(|line| {
+            if line.starts_with("## 0.2.0 - ") {
+                "## 0.2.0 - <date>".to_string()
+            } else {
+                line.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
     insta::assert_yaml_snapshot!(content);
+}
+
+#[test]
+fn links_in_place_refresh_unreleased() {
+    let fx = Fixture::new(
+        "links-in-place",
+        &[("feat: initial", Some("v0.1.0")), ("fix: bugfix", None)],
+    )
+    .with_origin("https://github.com/egel/dotfiles.git");
+    run(&["init"], &fx.dir);
+    let (_, stderr, ok) = run(&["--in-place"], &fx.dir);
+    assert!(ok, "in-place failed: {}", stderr);
+    let content = std::fs::read_to_string(fx.dir.join("CHANGELOG.md")).unwrap();
+    insta::assert_yaml_snapshot!(content);
+}
+
+#[test]
+fn links_in_release_mode() {
+    let fx = Fixture::new(
+        "links-release",
+        &[("feat: initial", Some("v0.1.0")), ("fix: bugfix", None)],
+    )
+    .with_origin("git@github.com:egel/dotfiles.git");
+    run(&["init"], &fx.dir);
+    let (_, stderr, ok) = run(&["--in-place"], &fx.dir);
+    assert!(ok, "in-place failed: {}", stderr);
+    let (_, stderr, ok) = run(&["--in-place", "--release", "0.2.0"], &fx.dir);
+    assert!(ok, "release failed: {}", stderr);
+    let content = std::fs::read_to_string(fx.dir.join("CHANGELOG.md")).unwrap();
+    // The release heading embeds today's date; normalize it so the snapshot
+    // does not break when the date rolls over.
+    let content: String = content
+        .lines()
+        .map(|line| {
+            if line.starts_with("## [0.2.0] - ") {
+                "## [0.2.0] - <date>".to_string()
+            } else {
+                line.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    insta::assert_yaml_snapshot!(content);
+}
+
+#[test]
+fn links_in_all_history() {
+    let fx = Fixture::new(
+        "links-all",
+        &[
+            ("feat: initial", Some("v0.1.0")),
+            ("fix: bugfix", Some("v0.1.1")),
+        ],
+    )
+    .with_origin("https://gitlab.com/group/proj.git");
+    let (stdout, stderr, ok) = run(&["--all"], &fx.dir);
+    assert!(ok, "all failed: {}", stderr);
+    insta::assert_yaml_snapshot!(stdout);
 }
 
 #[test]
 fn suggest_semver() {
     let fx = Fixture::new(
         "suggest",
-        &[
-            ("feat: initial", Some("v0.1.0")),
-            ("fix: bugfix", None),
-        ],
+        &[("feat: initial", Some("v0.1.0")), ("fix: bugfix", None)],
     );
     let (stdout, _, ok) = run(&["suggest"], &fx.dir);
     assert!(ok);

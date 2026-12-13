@@ -32,6 +32,19 @@ pub struct Config {
     /// Commit subjects matching any of these substrings are excluded.
     #[serde(default)]
     pub exclude: Vec<String>,
+
+    /// Version link generation (Keep a Changelog reference block).
+    #[serde(default)]
+    pub links: LinksConfig,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct LinksConfig {
+    /// Force links on or off. Default: on when a usable remote is detected.
+    pub enabled: Option<bool>,
+
+    /// Explicit repository URL, overriding the detected origin remote.
+    pub repository: Option<String>,
 }
 
 impl Config {
@@ -43,8 +56,7 @@ impl Config {
         }
         let content = std::fs::read_to_string(&path)
             .with_context(|| format!("failed to read {}", path.display()))?;
-        toml::from_str(&content)
-            .with_context(|| format!("failed to parse {}", path.display()))
+        toml::from_str(&content).with_context(|| format!("failed to parse {}", path.display()))
     }
 
     /// Resolve a commit type to a changelog section.
@@ -115,5 +127,29 @@ mod tests {
     fn unknown_section_warns_and_falls_back() {
         let cfg: Config = toml::from_str("[types]\nfeat = \"WhatNow\"").unwrap();
         assert_eq!(cfg.section_for_type("feat"), Some("Uncategorized"));
+    }
+
+    #[test]
+    fn links_config_parses() {
+        let cfg: Config = toml::from_str(
+            r#"
+[links]
+enabled = false
+repository = "https://github.com/egel/dotfiles"
+"#,
+        )
+        .unwrap();
+        assert_eq!(cfg.links.enabled, Some(false));
+        assert_eq!(
+            cfg.links.repository.as_deref(),
+            Some("https://github.com/egel/dotfiles")
+        );
+    }
+
+    #[test]
+    fn links_config_defaults_to_none() {
+        let cfg: Config = toml::from_str("").unwrap();
+        assert_eq!(cfg.links.enabled, None);
+        assert_eq!(cfg.links.repository, None);
     }
 }

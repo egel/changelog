@@ -40,7 +40,8 @@ pub struct Cli {
     /// Generate the full history from all tags.
     #[arg(long, conflicts_with_all = &["from", "to"])]
     pub all: bool,
-}#[derive(Subcommand)]
+}
+#[derive(Subcommand)]
 pub enum Command {
     /// Create a fresh CHANGELOG.md scaffold following Keep a Changelog.
     Init {

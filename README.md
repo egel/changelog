@@ -93,6 +93,33 @@ exclude = ["internal refactor"]
 "ops" = "Skip"
 ```
 
+## Version links
+
+If the repository has a GitHub or GitLab `origin` remote, generated sections
+link their version headings the way Keep a Changelog recommends:
+
+```markdown
+## [Unreleased]
+
+## [3.2.0] - 2026-11-22
+
+...
+
+[unreleased]: https://github.com/egel/dotfiles/compare/v3.1.0...HEAD
+[3.2.0]: https://github.com/egel/dotfiles/compare/v3.1.0...v3.2.0
+[3.1.0]: https://github.com/egel/dotfiles/compare/v3.0.0...v3.1.0
+```
+
+The URL comes from the `origin` remote (ssh and https both work). Repos
+without a usable remote keep the plain headings from before, so nothing
+changes for them. Two knobs in `.changelogrc.toml`:
+
+```toml
+[links]
+enabled = false                            # turn link generation off
+repository = "https://github.com/egel/dotfiles"  # override the detected URL
+```
+
 ## Installing the skill
 
 The repo ships an agent skill at `skills/changelog/SKILL.md`. It teaches
@@ -111,6 +138,28 @@ the agent afterwards so it picks up the new skill.
 
 If you work on this repo and want the skill to stay in sync with your
 checkout, see [CONTRIBUTING.md](CONTRIBUTING.md) for a symlink setup.
+
+## Installing
+
+You need a working [Rust](https://rustup.rs) toolchain. Install straight
+from this GitHub repo:
+
+```sh
+cargo install --git https://github.com/egel/changelog.git
+```
+
+That builds in release mode and puts the `changelog` binary on your `PATH`
+(usually `~/.cargo/bin`). Check it worked:
+
+```sh
+changelog --help
+```
+
+To update later, run the same command again. Cargo reuses its local clone
+and rebuilds from the latest commit on the default branch.
+
+If you want to hack on the code instead, see
+[CONTRIBUTING.md](CONTRIBUTING.md) for installing from a local checkout.
 
 ## Building
 

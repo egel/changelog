@@ -15,7 +15,11 @@ pub struct CommitInfo {
 }
 
 /// Collect commits between two references, newest first.
-pub fn commits_between(repo_path: &Path, from: Option<&str>, to: Option<&str>) -> Result<Vec<CommitInfo>> {
+pub fn commits_between(
+    repo_path: &Path,
+    from: Option<&str>,
+    to: Option<&str>,
+) -> Result<Vec<CommitInfo>> {
     let repo = Repository::open(repo_path)
         .with_context(|| format!("failed to open git repository at {}", repo_path.display()))?;
 
@@ -24,7 +28,9 @@ pub fn commits_between(repo_path: &Path, from: Option<&str>, to: Option<&str>) -
         None => match latest_tag(&repo)? {
             Some((_, obj)) => Some(obj),
             None => {
-                anyhow::bail!("no tags found in repository; use --from <ref> to specify a start point")
+                anyhow::bail!(
+                    "no tags found in repository; use --from <ref> to specify a start point"
+                )
             }
         },
     };
@@ -81,11 +87,7 @@ pub fn commits_between_objects(
 fn split_message(message: &str) -> (String, String) {
     let mut lines = message.lines();
     let subject = lines.next().unwrap_or_default().trim().to_string();
-    let body = lines
-        .collect::<Vec<_>>()
-        .join("\n")
-        .trim()
-        .to_string();
+    let body = lines.collect::<Vec<_>>().join("\n").trim().to_string();
     (subject, body)
 }
 

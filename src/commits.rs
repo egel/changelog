@@ -75,14 +75,16 @@ pub fn classify(commit: &CommitInfo, config: &Config) -> Option<ParsedCommit> {
     let (entry, subject, scope) = match &conventional {
         Some(parsed) => {
             let section = config.section_for_type(&parsed.r#type)?;
-            (Entry::from_heading(section), parsed.subject.clone(), parsed.scope.clone())
+            (
+                Entry::from_heading(section),
+                parsed.subject.clone(),
+                parsed.scope.clone(),
+            )
         }
         None => (Entry::Uncategorized, commit.subject.clone(), None),
     };
 
-    let mut breaking = conventional
-        .as_ref()
-        .is_some_and(|p| p.breaking)
+    let mut breaking = conventional.as_ref().is_some_and(|p| p.breaking)
         || commit
             .body
             .lines()
@@ -216,9 +218,19 @@ mod tests {
 
     #[test]
     fn breaking_footer() {
-        let c = classify(&info("feat: change api", "some body\nBREAKING CHANGE: config format changed"), &cfg()).unwrap();
+        let c = classify(
+            &info(
+                "feat: change api",
+                "some body\nBREAKING CHANGE: config format changed",
+            ),
+            &cfg(),
+        )
+        .unwrap();
         assert!(c.breaking);
-        assert_eq!(c.breaking_description.as_deref(), Some("config format changed"));
+        assert_eq!(
+            c.breaking_description.as_deref(),
+            Some("config format changed")
+        );
     }
 
     #[test]

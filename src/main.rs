@@ -5,6 +5,7 @@ mod cli;
 mod commits;
 mod config;
 mod git;
+mod links;
 
 use anyhow::Result;
 use clap::Parser;
@@ -15,9 +16,10 @@ fn main() -> Result<()> {
     let repo_path = find_repo_root()?;
 
     match &cli.command {
-        Some(cli::Command::Init { force, with_history }) => {
-            changelog::run_init(&repo_path, *force, *with_history, &cli)
-        }
+        Some(cli::Command::Init {
+            force,
+            with_history,
+        }) => changelog::run_init(&repo_path, *force, *with_history, &cli),
         Some(cli::Command::Suggest) => changelog::run_suggest(&repo_path),
         None => {
             if cli.all {
@@ -41,7 +43,10 @@ fn find_repo_root() -> Result<PathBuf> {
         }
         match dir.parent() {
             Some(parent) => dir = parent,
-            None => anyhow::bail!("not inside a git repository (no .git found from {} upwards)", cwd.display()),
+            None => anyhow::bail!(
+                "not inside a git repository (no .git found from {} upwards)",
+                cwd.display()
+            ),
         }
     }
 }

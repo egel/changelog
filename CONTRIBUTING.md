@@ -22,6 +22,23 @@ accept it (replace the old snapshot, e.g. with `cargo insta accept` or by
 moving the file over the `.snap`) or reject it (delete the file). Never
 commit `.snap.new` files. They're pending reviews, not assertions.
 
+## Installing the binary
+
+Contributors usually want the version they're editing on their `PATH`, not
+a released copy. Build and install from your local checkout:
+
+```sh
+cargo install --path .
+```
+
+This compiles in release mode and puts the `changelog` binary in
+`~/.cargo/bin`, overwriting any earlier install. Re-run it after pulling or
+whenever you want to test your local changes in real usage.
+
+To keep a scratch build around without touching your installed binary,
+`cargo build --release` leaves one at `target/release/changelog` that you
+can run directly.
+
 ## Installing the skill for development
 
 The skill lives in this repo at `skills/changelog/SKILL.md`. As a regular
